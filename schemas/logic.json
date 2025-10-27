@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/rules.schema.json",
+  "title": "Flow Rules TOML (as JSON) Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "type": "object",
+      "description": "Arbitrary configuration for predicates/actions.",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "number" },
+          { "type": "boolean" },
+          { "type": "array", "items": { "type": ["string","number","boolean"] } },
+          { "type": "object" }
+        ]
+      }
+    },
+    "strategy": {
+      "type": "object",
+      "description": "Rule evaluation strategy.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["first_match", "collect_all"],
+          "default": "first_match",
+          "description": "Return on first match or collect all matching actions."
+        }
+      },
+      "default": { "mode": "first_match" }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "required": ["rules"],
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "match": { "type": "string", "enum": ["all", "any"], "default": "all" },
+        "when": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/predicate" }
+        },
+        "do": { "type": "string", "description": "Action identifier." },
+        "params": {
+          "type": "object",
+          "description": "Optional parameters to pass to the action.",
+          "additionalProperties": true
+        },
+        "reason": { "type": "string" },
+        "priority": {
+          "type": "integer",
+          "description": "Lower means evaluated earlier if you sort before evaluation."
+        }
+      },
+      "required": ["name", "when", "do"]
+    },
+    "predicate": {
+      "description": "Either a string shorthand like \"exists(get)\" or an object form.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]*\\([^()]*\\)$|^true\\(\\)$",
+          "description": "Examples: \"exists(get)\", \"missing(head)\", \"elapsed_gt(head.elapsed, 3600)\", \"changed(etag, get)\", \"true()\""
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "true",
+                "exists",
+                "missing",
+                "elapsed_gt",
+                "changed"
+              ]
+            },
+            "key": { "type": "string", "description": "For exists/missing." },
+            "metric": { "type": "string", "description": "For elapsed_gt/changed, e.g. \"head.elapsed\" or \"etag\"." },
+            "seconds": { "type": "number", "minimum": 0, "description": "For elapsed_gt." },
+            "since": { "type": "string", "description": "Reference name for comparison (e.g., \"get\")." }
+          },
+          "required": ["op"]
+        }
+      ]
+    }
+  }
+}
